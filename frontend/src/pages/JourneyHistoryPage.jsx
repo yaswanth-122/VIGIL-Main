@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { History, MapPin, Calendar, Clock, ShieldCheck, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
 import { api } from '../services/api';
-import DijkstraRouteMap from '../components/DijkstraRouteMap';
+import LiveGpsNavigationMap from '../components/LiveGpsNavigationMap';
 
 export default function JourneyHistoryPage() {
   const [history, setHistory] = useState([]);
@@ -103,17 +103,16 @@ export default function JourneyHistoryPage() {
                 {isExpanded && (
                   <div className="p-5 border-t border-white/10 bg-black/40 space-y-6">
                     
-                    {/* Dijkstra Route Replay */}
-                    <DijkstraRouteMap
+                    {/* Journey GPS Replay Map */}
+                    <LiveGpsNavigationMap
+                      journeyId={jrn.id}
                       startLocation={jrn.start_location}
                       destination={jrn.destination}
-                      currentLocation={jrn.destination}
-                      locationHistory={jrn.location_history || []}
-                      isDeviated={false}
-                      isOffline={false}
-                      riskLevel={jrn.risk_level || 'GREEN'}
-                      speed="0 km/h"
-                      interactive={false}
+                      checkpoints={jrn.checkpoints || []}
+                      initialPlannedRoute={jrn.planned_route || []}
+                      initialRecordedPath={jrn.recorded_path || []}
+                      replayOnly={true}
+                      showControls={true}
                     />
 
                     {/* Timeline Log */}

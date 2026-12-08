@@ -138,7 +138,9 @@ export default function SOSModal({ isOpen, onClose, activeJourney, userProfile, 
               <span>Device Battery:</span>
             </div>
             <p className="font-bold text-white">
-              {activeJourney?.current_location?.battery || 92}%
+              {typeof activeJourney?.current_location?.battery === 'number'
+                ? `${activeJourney.current_location.battery}%`
+                : 'Unavailable'}
             </p>
           </div>
 

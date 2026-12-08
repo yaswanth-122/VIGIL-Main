@@ -198,11 +198,14 @@ export const api = {
       name: data.name || 'Safe Commute',
       start_location: startLoc,
       destination: destLoc,
+      checkpoints: Array.isArray(data.checkpoints) ? data.checkpoints : [],
+      planned_route: Array.isArray(data.planned_route) ? data.planned_route : [],
+      recorded_path: [],
       status: 'active',
       mode: data.mode || 'safety',
       start_time: nowIso,
       end_time: null,
-      distance_km: distKm || 5.2,
+      distance_km: distKm || 0,
       duration_mins: parseInt(data.duration_mins, 10) || 45,
       safety_timeout_mins: thresholdMins,
       no_movement_threshold_mins: thresholdMins,
@@ -227,19 +230,6 @@ export const api = {
     };
 
     db.journeys.unshift(newJourney);
-    db.location_updates.push({
-      id: `loc_${Date.now()}`,
-      journey_id: newJourney.id,
-      latitude: startLoc.lat,
-      longitude: startLoc.lng,
-      accuracy: 10,
-      speed: 0,
-      heading: 0,
-      battery: 95,
-      network: 'online',
-      timestamp: nowIso
-    });
-
     writeLocalDb(db);
     return { success: true, journey: newJourney };
   },
@@ -265,27 +255,43 @@ export const api = {
     return { success: true, journey };
   },
 
-  // Location Update
+  // Location Update (saves real GPS point into recorded_path & location_updates, never touches planned_route)
   async postLocation(journeyId, locationData) {
     const db = readLocalDb();
     const user = getCurrentUser(db);
     const journey = findJourney(db, journeyId, user);
     if (!journey) return { success: false, message: 'Journey not found' };
 
+    const timestamp = locationData.timestamp || new Date().toISOString();
     const update = {
-      id: `loc_${Date.now()}`,
+      id: `loc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       journey_id: journey.id,
       latitude: locationData.latitude,
       longitude: locationData.longitude,
-      accuracy: locationData.accuracy || 10,
-      speed: locationData.speed ?? 25,
-      heading: locationData.heading || 0,
+      accuracy: locationData.accuracy ?? null,
+      speed: locationData.speed ?? 0,
+      heading: locationData.heading ?? null,
       battery: locationData.battery ?? 92,
       network: locationData.network || 'online',
-      timestamp: new Date().toISOString()
+      isDeviated: Boolean(locationData.isDeviated),
+      timestamp
     };
 
     db.location_updates.push(update);
+    journey.recorded_path = journey.recorded_path || [];
+    journey.recorded_path.push({
+      lat: locationData.latitude,
+      lng: locationData.longitude,
+      speed: locationData.speed ?? 0,
+      accuracy: locationData.accuracy ?? null,
+      isDeviated: Boolean(locationData.isDeviated),
+      timestamp
+    });
+
+    if (typeof locationData.totalDistanceKm === 'number') {
+      journey.distance_km = Number(locationData.totalDistanceKm.toFixed(2));
+    }
+
     const locs = db.location_updates.filter((l) => l.journey_id === journey.id);
     const activeCheck = db.safety_checks.find((s) => s.journey_id === journey.id && s.status === 'PENDING');
     const riskEval = evaluateJourneyRisk(journey, locs, activeCheck, journey.simulated_anomalies || []);
@@ -296,6 +302,56 @@ export const api = {
     writeLocalDb(db);
 
     return { success: true, location: update, risk_evaluation: riskEval };
+  },
+
+  async clearRecordedPath(journeyId) {
+    const db = readLocalDb();
+    const user = getCurrentUser(db);
+    const journey = findJourney(db, journeyId, user);
+    if (!journey) return { success: false, message: 'Journey not found' };
+
+    journey.recorded_path = [];
+    db.location_updates = db.location_updates.filter((l) => l.journey_id !== journey.id);
+    journey.safety_log = journey.safety_log || [];
+    journey.safety_log.push({
+      id: `log_${Date.now()}_clear`,
+      event: 'Recorded Path Cleared',
+      details: 'Cleared recorded GPS breadcrumb trail while preserving planned route.',
+      timestamp: new Date().toISOString()
+    });
+    writeLocalDb(db);
+    return { success: true, journey };
+  },
+
+  async updateCheckpoints(journeyId, checkpoints, reachedName = null) {
+    const db = readLocalDb();
+    const user = getCurrentUser(db);
+    const journey = findJourney(db, journeyId, user);
+    if (!journey) return { success: false, message: 'Journey not found' };
+
+    journey.checkpoints = checkpoints;
+    if (reachedName) {
+      journey.safety_log = journey.safety_log || [];
+      journey.safety_log.push({
+        id: `log_${Date.now()}_cp`,
+        event: 'Checkpoint Reached',
+        details: `Arrived at ${reachedName}.`,
+        timestamp: new Date().toISOString()
+      });
+    }
+    writeLocalDb(db);
+    return { success: true, journey };
+  },
+
+  async updatePlannedRoute(journeyId, plannedRoute) {
+    const db = readLocalDb();
+    const user = getCurrentUser(db);
+    const journey = findJourney(db, journeyId, user);
+    if (!journey) return { success: false, message: 'Journey not found' };
+
+    journey.planned_route = plannedRoute;
+    writeLocalDb(db);
+    return { success: true, journey };
   },
 
   // Safety Check

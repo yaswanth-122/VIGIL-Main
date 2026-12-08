@@ -1,54 +1,64 @@
 import { useState, useEffect } from 'react';
 
 /**
- * Real device Battery Monitoring API hook
- * Returns { batteryLevel, isCharging, warningLevel, isSupported }
- * Warning Levels: 'NORMAL' (>30%), 'LOW' (20-30%), 'CRITICAL' (10-20%), 'EMERGENCY' (<10%)
+ * Real device Battery Monitoring API hook.
+ * Safely handles mobile browsers (iOS Safari / Firefox / non-HTTPS) where navigator.getBattery is unavailable.
  */
 export function useBattery() {
-  const [batteryLevel, setBatteryLevel] = useState(95);
+  const [batteryLevel, setBatteryLevel] = useState(null);
   const [isCharging, setIsCharging] = useState(false);
-  const [isSupported, setIsSupported] = useState(true);
+  const [isSupported, setIsSupported] = useState(false);
 
   useEffect(() => {
-    if (!('getBattery' in navigator)) {
+    if (typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') {
       setIsSupported(false);
       return;
     }
 
+    let isMounted = true;
     let batteryRef = null;
 
-    const updateBatteryInfo = (battery) => {
-      setBatteryLevel(Math.round(battery.level * 100));
-      setIsCharging(battery.charging);
+    const handleBatteryChange = () => {
+      if (!isMounted || !batteryRef) return;
+      const rawLevel = batteryRef.level;
+      if (typeof rawLevel === 'number' && Number.isFinite(rawLevel)) {
+        setBatteryLevel(Math.min(100, Math.max(0, Math.round(rawLevel * 100))));
+        setIsCharging(Boolean(batteryRef.charging));
+        setIsSupported(true);
+      }
     };
 
-    navigator.getBattery().then((battery) => {
-      batteryRef = battery;
-      updateBatteryInfo(battery);
-
-      battery.addEventListener('levelchange', () => updateBatteryInfo(battery));
-      battery.addEventListener('chargingchange', () => updateBatteryInfo(battery));
-    }).catch((err) => {
-      console.warn('Battery API error:', err);
-      setIsSupported(false);
-    });
+    navigator
+      .getBattery()
+      .then((battery) => {
+        if (!isMounted || !battery) return;
+        batteryRef = battery;
+        handleBatteryChange();
+        battery.addEventListener('levelchange', handleBatteryChange);
+        battery.addEventListener('chargingchange', handleBatteryChange);
+      })
+      .catch(() => {
+        if (isMounted) setIsSupported(false);
+      });
 
     return () => {
+      isMounted = false;
       if (batteryRef) {
-        batteryRef.removeEventListener('levelchange', () => updateBatteryInfo(batteryRef));
-        batteryRef.removeEventListener('chargingchange', () => updateBatteryInfo(batteryRef));
+        batteryRef.removeEventListener('levelchange', handleBatteryChange);
+        batteryRef.removeEventListener('chargingchange', handleBatteryChange);
       }
     };
   }, []);
 
   let warningLevel = 'NORMAL';
-  if (batteryLevel < 10) {
-    warningLevel = 'EMERGENCY';
-  } else if (batteryLevel <= 20) {
-    warningLevel = 'CRITICAL';
-  } else if (batteryLevel <= 30) {
-    warningLevel = 'LOW';
+  if (isSupported && typeof batteryLevel === 'number') {
+    if (batteryLevel < 10) {
+      warningLevel = 'EMERGENCY';
+    } else if (batteryLevel <= 20) {
+      warningLevel = 'CRITICAL';
+    } else if (batteryLevel <= 30) {
+      warningLevel = 'LOW';
+    }
   }
 
   return {

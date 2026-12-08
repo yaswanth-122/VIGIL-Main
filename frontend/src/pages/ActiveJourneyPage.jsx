@@ -2,19 +2,18 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Navigation, Clock, Battery, Wifi, ShieldAlert, CheckCircle, Coffee, AlertOctagon, RefreshCw, StopCircle, Radio } from 'lucide-react';
 import { api } from '../services/api';
-import DijkstraRouteMap from '../components/DijkstraRouteMap';
+import LiveGpsNavigationMap from '../components/LiveGpsNavigationMap';
 import RiskMeter from '../components/RiskMeter';
 import SafetyCheckModal from '../components/SafetyCheckModal';
 import SafetyEventLog from '../components/SafetyEventLog';
-import DemoControlCenterBar from '../components/DemoControlCenterBar';
 import { useImpactSensor } from '../hooks/useImpactSensor';
+import { useBattery } from '../hooks/useBattery';
 
 export default function ActiveJourneyPage({ onOpenSOS }) {
   const navigate = useNavigate();
   const [journey, setJourney] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showSafetyModal, setShowSafetyModal] = useState(false);
-  const [simulating, setSimulating] = useState(false);
 
   // High Impact Phone Fall Sensor Handler
   const handleImpactFall = (accG) => {
@@ -22,16 +21,16 @@ export default function ActiveJourneyPage({ onOpenSOS }) {
     onOpenSOS();
   };
 
-  const { triggerSimulatedFall } = useImpactSensor(handleImpactFall);
+  useImpactSensor(handleImpactFall);
+  const { batteryLevel, isCharging, isSupported: isBatterySupported } = useBattery();
 
   // Live Location State
   const [currentLoc, setCurrentLoc] = useState({ lat: 12.9716, lng: 77.5946, name: 'Live GPS Point' });
   const [locationHistory, setLocationHistory] = useState([]);
-  const [telemetry, setTelemetry] = useState({ speed: 28, battery: 94, network: 'online' });
+  const [telemetry, setTelemetry] = useState({ speed: 0, network: 'online' });
 
-  // Polling & Simulation Timer Ref
+  // Polling Timer Ref
   const pollTimer = useRef(null);
-  const simStep = useRef(0);
 
   useEffect(() => {
     fetchActiveJourney();
@@ -88,64 +87,6 @@ export default function ActiveJourneyPage({ onOpenSOS }) {
       }
     } catch (err) {
       console.error('Silent refresh error:', err);
-    }
-  };
-
-  // Demo Control Handlers
-  const handleTriggerSimEvent = async (eventType) => {
-    if (!journey) return;
-    try {
-      setSimulating(true);
-      
-      // Calculate shifted coordinates based on anomaly event
-      let newLat = currentLoc.lat;
-      let newLng = currentLoc.lng;
-
-      if (eventType === 'ROUTE_DEVIATION') {
-        newLat += 0.008;
-        newLng += 0.009;
-      } else if (eventType === 'DIRECTION_CHANGE') {
-        newLat -= 0.005;
-        newLng -= 0.006;
-      } else if (eventType === 'MULTIPLE_ANOMALIES') {
-        newLat += 0.012;
-        newLng += 0.015;
-      }
-
-      // Update location on backend
-      await api.postLocation(journey.id, {
-        latitude: newLat,
-        longitude: newLng,
-        speed: eventType === 'PROLONGED_STOP' ? 0 : 32,
-        battery: telemetry.battery,
-        network: telemetry.network
-      });
-
-      // Post simulation event payload
-      const simRes = await api.triggerSimulation(journey.id, eventType);
-      if (simRes.success) {
-        setJourney(simRes.journey);
-        setCurrentLoc({ lat: newLat, lng: newLng, name: `Simulated Anomaly (${eventType})` });
-        if (simRes.journey.risk_level === 'AMBER' || simRes.journey.risk_level === 'RED') {
-          setShowSafetyModal(true);
-        }
-      }
-    } catch (err) {
-      console.error('Simulation error:', err);
-    } finally {
-      setSimulating(false);
-    }
-  };
-
-  const handleSimulateOffline = async () => {
-    if (!journey) return;
-    try {
-      const res = await api.simulateOffline(journey.id);
-      if (res.success) {
-        fetchActiveJourneySilently();
-      }
-    } catch (err) {
-      console.error('Error simulating offline:', err);
     }
   };
 
@@ -256,17 +197,6 @@ export default function ActiveJourneyPage({ onOpenSOS }) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-fadeIn">
-      
-      {/* Top Demo Simulation Bar */}
-      <DemoControlCenterBar
-        activeJourneyId={journey.id}
-        onTriggerEvent={handleTriggerSimEvent}
-        onReset={() => handleTriggerSimEvent('RESET')}
-        onSimulateOffline={handleSimulateOffline}
-        onTriggerSafetyCheck={handleManualSafetyCheck}
-        onTriggerSOS={onOpenSOS}
-        onTriggerImpact={triggerSimulatedFall}
-      />
 
       {/* Active Journey Top Banner Info */}
       <div className="glass-panel p-5 rounded-2xl border border-white/10 flex flex-wrap items-center justify-between gap-4">
@@ -326,19 +256,22 @@ export default function ActiveJourneyPage({ onOpenSOS }) {
       {/* Main Grid: Interactive Google Map + AI Risk Telemetry */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        {/* Dijkstra Moving Way & Last Known Location Map (2 Columns) */}
-        <div className="lg:col-span-2 min-h-[420px]">
-          <DijkstraRouteMap
+        {/* Real-Time GPS Navigation & Route Recording Map (2 Columns) */}
+        <div className="lg:col-span-2">
+          <LiveGpsNavigationMap
             journeyId={journey.id}
             startLocation={journey.start_location}
             destination={journey.destination}
-            currentLocation={currentLoc}
-            locationHistory={journey.location_history || []}
-            isDeviated={isDeviated}
-            isOffline={journey.is_offline}
-            riskLevel={riskEval.riskLevel}
-            speed={`${telemetry.speed} km/h`}
-            interactive={true}
+            checkpoints={journey.checkpoints || []}
+            initialPlannedRoute={journey.planned_route || []}
+            initialRecordedPath={journey.recorded_path || []}
+            autoStartRecording={true}
+            showControls={true}
+            onStopJourney={handleEndJourney}
+            onLocationRecorded={(pt) => {
+              setCurrentLoc({ lat: pt.lat, lng: pt.lng, name: 'Live GPS Position' });
+              setTelemetry((prev) => ({ ...prev, speed: pt.speed ?? 0 }));
+            }}
           />
         </div>
 
@@ -368,7 +301,11 @@ export default function ActiveJourneyPage({ onOpenSOS }) {
                 <div className="text-gray-400">Battery Status</div>
                 <div className="font-bold text-white flex items-center gap-1">
                   <Battery className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>{telemetry.battery}%</span>
+                  <span>
+                    {isBatterySupported && batteryLevel !== null
+                      ? `${batteryLevel}%${isCharging ? ' (Charging)' : ''}`
+                      : 'Unavailable'}
+                  </span>
                 </div>
               </div>
 

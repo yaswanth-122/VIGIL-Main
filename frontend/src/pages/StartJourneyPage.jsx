@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPin, Navigation, Clock, UserCheck, ShieldAlert, ArrowRight, Compass, LocateFixed, Search, AlertCircle, Sparkles, Sun, ExternalLink, Building2, Map, ShieldCheck, RefreshCw, X } from 'lucide-react';
 import { api } from '../services/api';
-import DijkstraRouteMap from '../components/DijkstraRouteMap';
+import LiveGpsNavigationMap from '../components/LiveGpsNavigationMap';
 
 export default function StartJourneyPage({ onActivateSafetyMode }) {
   const navigate = useNavigate();
@@ -39,6 +39,7 @@ export default function StartJourneyPage({ onActivateSafetyMode }) {
   const [calculatedDistKm, setCalculatedDistKm] = useState('8.4');
   const [guardians, setGuardians] = useState([]);
   const [selectedContact, setSelectedContact] = useState('');
+  const [checkpoints, setCheckpoints] = useState([]);
   const [isLocating, setIsLocating] = useState(false);
   const [gpsError, setGpsError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -174,6 +175,7 @@ export default function StartJourneyPage({ onActivateSafetyMode }) {
         name: journeyName,
         start_location: { name: startName, lat: parseFloat(startLat), lng: parseFloat(startLng) },
         destination: { name: destName, lat: parseFloat(destLat), lng: parseFloat(destLng) },
+        checkpoints,
         duration_mins: parseInt(durationMins),
         safety_timeout_mins: parseInt(safetyTimeoutMins),
         trusted_contact_id: selectedContact,
@@ -439,15 +441,73 @@ export default function StartJourneyPage({ onActivateSafetyMode }) {
                 </div>
               </div>
 
-              {/* Dijkstra Shortest-Path Preview */}
-              <div className="pt-2">
-                <DijkstraRouteMap
+              {/* Live Multi-Checkpoint Route Preview */}
+              <div className="pt-2 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-gray-300 font-semibold">
+                    Click anywhere on the map to add a numbered checkpoint ({checkpoints.length} added)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCheckpoints((prev) => [
+                        ...prev,
+                        {
+                          id: `cp_${Date.now()}`,
+                          order: prev.length + 1,
+                          name: destName || `Checkpoint ${prev.length + 1}`,
+                          lat: parseFloat(destLat),
+                          lng: parseFloat(destLng),
+                          reached: false
+                        }
+                      ])
+                    }
+                    className="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold"
+                  >
+                    + Add Current Destination as Checkpoint
+                  </button>
+                </div>
+
+                {checkpoints.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {checkpoints.map((cp, idx) => (
+                      <div
+                        key={cp.id}
+                        className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2"
+                      >
+                        <span className="font-extrabold">#{idx + 1}</span>
+                        <span>{cp.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => setCheckpoints((prev) => prev.filter((item) => item.id !== cp.id))}
+                          className="text-amber-400 hover:text-white"
+                          title="Remove checkpoint"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <LiveGpsNavigationMap
                   startLocation={{ name: startName, lat: parseFloat(startLat), lng: parseFloat(startLng) }}
                   destination={{ name: destName, lat: parseFloat(destLat), lng: parseFloat(destLng) }}
-                  currentLocation={{ lat: parseFloat(startLat), lng: parseFloat(startLng), name: startName }}
-                  riskLevel="GREEN"
-                  speed="0 km/h"
-                  interactive={true}
+                  checkpoints={checkpoints}
+                  showControls={false}
+                  onSelectMapPoint={(pt) =>
+                    setCheckpoints((prev) => [
+                      ...prev,
+                      {
+                        id: `cp_${Date.now()}`,
+                        order: prev.length + 1,
+                        name: pt.name,
+                        lat: pt.lat,
+                        lng: pt.lng,
+                        reached: false
+                      }
+                    ])
+                  }
                 />
               </div>
             </div>

@@ -110,7 +110,7 @@ export default function DashboardPage({ currentMode, onToggleMode, onOpenSOS }) 
       </div>
 
       {/* Battery Warning Banner if Low/Critical */}
-      {warningLevel !== 'NORMAL' && (
+      {isBatterySupported && batteryLevel !== null && warningLevel !== 'NORMAL' && (
         <div className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-xs ${
           warningLevel === 'EMERGENCY' ? 'bg-red-500/20 border-red-500/50 text-red-300 glow-red animate-pulse' :
           warningLevel === 'CRITICAL' ? 'bg-rose-500/20 border-rose-500/40 text-rose-300' :

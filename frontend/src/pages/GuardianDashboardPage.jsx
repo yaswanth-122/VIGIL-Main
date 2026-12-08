@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Eye, Phone, RefreshCw, Radio, MapPin, Battery, Wifi, Clock, UserCheck, Sparkles, FileText } from 'lucide-react';
 import { api } from '../services/api';
-import DijkstraRouteMap from '../components/DijkstraRouteMap';
+import LiveGpsNavigationMap from '../components/LiveGpsNavigationMap';
 
 export default function GuardianDashboardPage() {
   const [feed, setFeed] = useState(null);
@@ -140,23 +140,16 @@ export default function GuardianDashboardPage() {
       {feed?.active_monitoring && activeJourney ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
-          {/* Active User Dijkstra Map (2 Columns) */}
-          <div className="lg:col-span-2 min-h-[420px]">
-            <DijkstraRouteMap
+          {/* Active User Live GPS Map (2 Columns) */}
+          <div className="lg:col-span-2">
+            <LiveGpsNavigationMap
               journeyId={activeJourney.id}
               startLocation={activeJourney.start_location}
               destination={activeJourney.destination}
-              currentLocation={{
-                lat: activeJourney.current_location?.latitude ?? activeJourney.start_location?.lat,
-                lng: activeJourney.current_location?.longitude ?? activeJourney.start_location?.lng,
-                name: activeJourney.current_location?.name || 'Last Known Location'
-              }}
-              locationHistory={activeJourney.location_history || []}
-              isDeviated={activeJourney.simulated_anomalies?.includes('ROUTE_DEVIATION')}
-              isOffline={activeJourney.is_offline}
-              riskLevel={riskEval.riskLevel}
-              speed={`${activeJourney.current_location?.speed || 28} km/h`}
-              interactive={true}
+              checkpoints={activeJourney.checkpoints || []}
+              initialPlannedRoute={activeJourney.planned_route || []}
+              initialRecordedPath={activeJourney.recorded_path || []}
+              showControls={false}
             />
           </div>
 
@@ -212,7 +205,11 @@ export default function GuardianDashboardPage() {
                     <Battery className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Battery</span>
                   </div>
-                  <div className="font-bold text-white">{activeJourney.current_location?.battery || 92}%</div>
+                  <div className="font-bold text-white">
+                    {typeof activeJourney.current_location?.battery === 'number'
+                      ? `${activeJourney.current_location.battery}%`
+                      : 'Unavailable'}
+                  </div>
                 </div>
 
                 <div className="bg-black/30 p-2.5 rounded-xl border border-white/5 space-y-1">
