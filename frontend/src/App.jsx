@@ -115,15 +115,17 @@ function MainAppContent() {
   return (
     <div className="min-h-screen bg-[#0B0F19] dark:bg-[#0B0F19] light:bg-slate-900 text-gray-100 flex flex-col justify-between selection:bg-blue-600 selection:text-white transition-colors duration-300">
 
-      {/* Left Vertical Navigation Sidebar & Mobile Drawer */}
-      <Sidebar
-        currentMode={currentMode}
-        onToggleMode={handleToggleMode}
-        onOpenSOS={handleOpenSOS}
-      />
+      {/* Left Vertical Navigation Sidebar & Mobile Drawer (only when signed in) */}
+      {user && (
+        <Sidebar
+          currentMode={currentMode}
+          onToggleMode={handleToggleMode}
+          onOpenSOS={handleOpenSOS}
+        />
+      )}
 
-      {/* Main Page Area offset by sidebar width on desktop */}
-      <div className="flex-1 flex flex-col lg:pl-64">
+      {/* Main Page Area offset by sidebar width on desktop when signed in */}
+      <div className={`flex-1 flex flex-col ${user ? 'lg:pl-64' : ''}`}>
         {/* Main Application Page Routes */}
         <main className="flex-1">
         <Routes>

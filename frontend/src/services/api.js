@@ -92,6 +92,7 @@ export const api = {
   async getUserProfile() {
     const db = readLocalDb();
     const user = getCurrentUser(db);
+    if (!user) return { success: false, message: 'Authentication required' };
     return { success: true, user: sanitizeUser(user) };
   },
 

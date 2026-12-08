@@ -117,7 +117,7 @@ export function getCurrentUser(db) {
     const found = db.users.find((u) => u.id === userId);
     if (found) return found;
   }
-  return db.users[0];
+  return null;
 }
 
 export function sanitizeUser(user) {

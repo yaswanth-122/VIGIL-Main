@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
       if (res.success && res.user) {
         setUser(res.user);
       } else {
+        localStorage.removeItem('vigil_auth_token');
         setUser(null);
       }
     } catch (err) {
