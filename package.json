@@ -1,0 +1,24 @@
+{
+  "name": "vigil-safety-companion",
+  "version": "1.0.0",
+  "description": "VIGIL - AI-Assisted Virtual Safety Companion (Team BUG BUSTERS)",
+  "main": "frontend/src/main.jsx",
+  "scripts": {
+    "install:all": "npm --prefix frontend install",
+    "frontend": "npm --prefix frontend run dev",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend install && npm --prefix frontend run build",
+    "vercel-build": "npm --prefix frontend install && npm --prefix frontend run build"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "author": "Team BUG BUSTERS",
+  "license": "MIT"
+}
