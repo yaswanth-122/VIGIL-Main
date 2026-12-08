@@ -5,7 +5,10 @@ const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => localStorage.getItem('vigil_auth_token'));
+  const [token, setToken] = useState(() => {
+    localStorage.removeItem('vigil_auth_token');
+    return sessionStorage.getItem('vigil_session_token');
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -13,7 +16,7 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   const fetchCurrentUser = async () => {
-    const storedToken = localStorage.getItem('vigil_auth_token');
+    const storedToken = sessionStorage.getItem('vigil_session_token');
     if (!storedToken) {
       setUser(null);
       setLoading(false);
@@ -26,7 +29,7 @@ export function AuthProvider({ children }) {
       if (res.success && res.user) {
         setUser(res.user);
       } else {
-        localStorage.removeItem('vigil_auth_token');
+        sessionStorage.removeItem('vigil_session_token');
         setUser(null);
       }
     } catch (err) {
@@ -40,9 +43,9 @@ export function AuthProvider({ children }) {
   const login = async (usernameOrEmail, password) => {
     const res = await api.login({ usernameOrEmail, password });
     if (res.success && res.user) {
+      sessionStorage.setItem('vigil_session_token', res.token);
       setUser(res.user);
       setToken(res.token);
-      localStorage.setItem('vigil_auth_token', res.token);
     }
     return res;
   };
@@ -55,6 +58,7 @@ export function AuthProvider({ children }) {
   const logout = () => {
     setUser(null);
     setToken(null);
+    sessionStorage.removeItem('vigil_session_token');
     localStorage.removeItem('vigil_auth_token');
   };
 

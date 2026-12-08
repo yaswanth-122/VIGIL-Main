@@ -3,7 +3,7 @@
  */
 
 const DB_KEY = 'vigil_local_db_v1';
-const TOKEN_KEY = 'vigil_auth_token';
+const TOKEN_KEY = 'vigil_session_token';
 
 function createDefaultDb() {
   return {
@@ -111,7 +111,7 @@ export function writeLocalDb(data) {
 }
 
 export function getCurrentUser(db) {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = sessionStorage.getItem(TOKEN_KEY);
   if (token && token.startsWith('local_token_')) {
     const userId = token.replace('local_token_', '');
     const found = db.users.find((u) => u.id === userId);
